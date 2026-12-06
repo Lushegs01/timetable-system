@@ -33,12 +33,27 @@ final class DashboardController extends Controller
         $freshness = null;
         $latest = null;
         $readiness = [];
+        $todayEntries = [];
+        $week = [];
+        $today = \App\Scheduling\Days::ALL[(int) date('N') - 1];
+        $mine = false;
         if ($term) {
             $repo = new TimetableRepository($this->db);
             $pubId = $repo->publishedGenerationId((int) $term['id']);
             if ($pubId) {
                 $published = $repo->findGeneration($pubId);
                 $freshness = (new TimetablePublicationService($this->db, new SchedulingInputRepository($this->db), $repo))->freshness($published);
+                // "Today" on the dashboard: a linked lecturer sees their own sessions.
+                $lect = Auth::user()['lecturer_id'] ?? null;
+                $mine = $lect !== null;
+                $filter = $mine ? ['lecturer_id' => (int) $lect] : [];
+                $all = $repo->entries($pubId, $filter);
+                foreach ($all as $en) {
+                    $week[$en['day']] = ($week[$en['day']] ?? 0) + 1;
+                    if ($en['day'] === $today) {
+                        $todayEntries[] = $en;
+                    }
+                }
             }
             if (Auth::can('timetable.generate')) {
                 $gens = $repo->generationsForTerm((int) $term['id'], 1);
@@ -49,6 +64,6 @@ final class DashboardController extends Controller
                 }
             }
         }
-        View::page('dashboard', compact('term', 'stats', 'published', 'freshness', 'latest', 'readiness'), 'Dashboard');
+        View::page('dashboard', compact('term', 'stats', 'published', 'freshness', 'latest', 'readiness', 'todayEntries', 'week', 'today', 'mine'), 'Dashboard');
     }
 }
