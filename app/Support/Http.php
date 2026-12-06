@@ -63,9 +63,9 @@ final class Http
         exit;
     }
 
-    public static function redirect(string $path): never
+    public static function redirect(string $path, array $query = []): never
     {
-        header('Location: ' . url($path), true, 303);
+        header('Location: ' . url($path, $query), true, 303);
         exit;
     }
 }

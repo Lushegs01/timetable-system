@@ -74,6 +74,8 @@ final class Session
                 'samesite' => $p['samesite'] ?: 'Lax',
             ]);
             session_destroy();
+            // Any session started later in this request gets a brand-new ID.
+            session_id(session_create_id());
         }
     }
 }

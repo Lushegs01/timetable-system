@@ -8,9 +8,9 @@ final class View
     /** Render a template from templates/ inside the standard layout. */
     public static function page(string $template, array $data = [], ?string $title = null): void
     {
-        $data['__title'] = $title;
-        $data['__template'] = $template;
-        self::partial('layout', $data);
+        // The page data is handed to the template untouched, so variables defined
+        // by the layout/header can never shadow or overwrite it.
+        self::partial('layout', ['__title' => $title, '__template' => $template, '__data' => $data]);
     }
 
     public static function partial(string $template, array $data = []): void
@@ -22,8 +22,11 @@ final class View
         if (!is_file($file)) {
             throw new \RuntimeException("Template not found: $template");
         }
-        extract($data, EXTR_SKIP);
-        require $file;
+        // Isolated scope: the template sees only its own data.
+        (static function (string $__file, array $__vars): void {
+            extract($__vars, EXTR_SKIP);
+            require $__file;
+        })($file, $data);
     }
 
     public static function capture(string $template, array $data = []): string

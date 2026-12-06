@@ -1,0 +1,19 @@
+# Fallback for hosts (e.g. XAMPP htdocs) where the project folder itself is web-accessible.
+# The recommended setup is to point the web server's document root at public/ instead.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Never serve application code, configuration, secrets, tests or tooling.
+    RewriteRule ^(app|bin|config|database|includes|storage|templates|tests|vendor)(/|$) - [F,L]
+    RewriteRule ^(\.env.*|\.git.*|composer\.(json|lock)|phpunit\.xml.*|README\.md)$ - [F,L]
+    RewriteRule (^|/)\. - [F,L]
+    # Everything else is served from public/.
+    RewriteCond %{REQUEST_URI} !/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    # Without mod_rewrite, deny everything; configure the document root as public/.
+    Require all denied
+</IfModule>
