@@ -137,6 +137,7 @@ class TimetableGenerationService
         if (function_exists('set_time_limit')) {
             @set_time_limit($timeLimit);
         }
+        self::raiseMemoryLimit((string) Config::get('solver.memory_limit', '512M'));
         $lastCheck = 0.0;
         $cancel = function () use ($genId, &$lastCheck, $options): bool {
             if ($options->shouldCancel && ($options->shouldCancel)()) {
@@ -205,6 +206,22 @@ class TimetableGenerationService
             return ['status' => 'failed', 'message' => $e->getMessage() . ' The published timetable was not changed.'];
         }
         return ['status' => 'succeeded', 'message' => sprintf('Timetable generated: %d sessions scheduled, all hard constraints verified. Review it, then publish.', count($result->placements))];
+    }
+
+    /** Raise memory_limit to $wanted for this request only; never lowers it. */
+    public static function raiseMemoryLimit(string $wanted): void
+    {
+        $bytes = static function (string $v): int {
+            $v = trim($v);
+            if ($v === '-1') {
+                return PHP_INT_MAX;
+            }
+            $n = (int) $v;
+            return match (strtoupper(substr($v, -1))) { 'G' => $n << 30, 'M' => $n << 20, 'K' => $n << 10, default => $n };
+        };
+        if ($bytes($wanted) > $bytes((string) ini_get('memory_limit'))) {
+            @ini_set('memory_limit', $wanted);
+        }
     }
 
     /** Separate method so tests can inject a failure in the middle of the write. */

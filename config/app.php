@@ -41,6 +41,8 @@ return [
         'time_limit_seconds'  => Env::int('SOLVER_TIME_LIMIT_SECONDS', 20),
         'node_limit'          => Env::int('SOLVER_NODE_LIMIT', 2000000),
         'improvement_seconds' => Env::int('SOLVER_IMPROVEMENT_SECONDS', 3),
+        // Large terms (~550 weekly sessions) peak at roughly 150-300 MB; raised only for generation runs.
+        'memory_limit'        => Env::get('SOLVER_MEMORY_LIMIT', '512M'),
     ],
     'log' => [
         'file'  => Env::get('LOG_FILE', 'storage/logs/app.log'),
