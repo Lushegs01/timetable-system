@@ -69,6 +69,21 @@ final class TimetableGrid
     }
 
     public int $step = 60;
+    /** Row containing the current time (today's column only), and its quarter offset 0-3. */
+    public ?int $nowRow = null;
+    public int $nowQuarter = 0;
+    public ?int $nowMinute = null;
+
+    public function markNow(?int $minute): void
+    {
+        $this->nowRow = null;
+        $this->nowMinute = $minute;
+        if ($minute === null || !$this->rows || $minute < $this->rows[0] || $minute >= end($this->rows) + $this->step) {
+            return;
+        }
+        $this->nowRow = intdiv($minute - $this->rows[0], $this->step);
+        $this->nowQuarter = min(3, intdiv(($minute - $this->rows[$this->nowRow]) * 4, $this->step));
+    }
 
     private static function gcd(int $a, int $b): int
     {
