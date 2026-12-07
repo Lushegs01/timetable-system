@@ -10,22 +10,41 @@ $first = $user ? (preg_split('/\s+/', trim(preg_replace('/^(dr|prof|mr|mrs|ms|mx
 $hour = (int) date('G');
 $cfgDays = $term ? explode(',', (string) $term['teaching_days']) : [];
 $maxDay = $week ? max($week) : 0;
+$axisMax = max(4, (int) ceil($maxDay / 4) * 4); // 'nice' chart scale: four whole-number steps
 ?>
-<div class="page-head greet">
+<div class="page-head">
   <div>
-    <h1>Hi, <?= e($first ?: 'there') ?> <span class="wave" aria-hidden="true">👋</span></h1>
-    <p class="sub"><?= $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening') ?>. <?= e(Days::LABELS[$today]) ?>, <?= e(date('j F Y')) ?>.</p>
+    <h1>Dashboard</h1>
+    <p class="sub"><?= $hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening') ?>, <?= e($first ?: 'there') ?> &middot; <?= e(Days::LABELS[$today]) ?>, <?= e(date('j F Y')) ?></p>
   </div>
   <div class="head-actions"><?php View::partial('partials/term_picker', ['term' => $term]); ?></div>
 </div>
 
 <div class="stat-grid">
-  <div class="stat c0"><span class="stat-ic"><?= icon('book') ?></span><strong><?= (int) $stats['courses'] ?></strong><span>Courses</span></div>
-  <div class="stat c1"><span class="stat-ic"><?= icon('user') ?></span><strong><?= (int) $stats['lecturers'] ?></strong><span>Lecturers</span></div>
-  <div class="stat c2"><span class="stat-ic"><?= icon('building') ?></span><strong><?= (int) $stats['halls'] ?></strong><span>Active halls</span></div>
-  <div class="stat c3"><span class="stat-ic"><?= icon('layers') ?></span><strong><?= (int) $stats['offerings'] ?></strong><span>Offerings this term</span></div>
-  <div class="stat c6"><span class="stat-ic"><?= icon('calendar') ?></span><strong><?= (int) $stats['sessions'] ?></strong><span>Weekly sessions</span></div>
+  <div class="stat c2"><span class="stat-label"><?= icon('book') ?>Courses</span><strong><?= (int) $stats['courses'] ?></strong></div>
+  <div class="stat c1"><span class="stat-label"><?= icon('user') ?>Lecturers</span><strong><?= (int) $stats['lecturers'] ?></strong></div>
+  <div class="stat c3"><span class="stat-label"><?= icon('building') ?>Active halls</span><strong><?= (int) $stats['halls'] ?></strong></div>
+  <div class="stat c5"><span class="stat-label"><?= icon('layers') ?>Offerings this term</span><strong><?= (int) $stats['offerings'] ?></strong></div>
+  <div class="stat c0"><span class="stat-label"><?= icon('calendar') ?>Weekly sessions</span><strong><?= (int) $stats['sessions'] ?></strong></div>
 </div>
+
+<?php if ($week): ?>
+<section class="card chart-card" aria-labelledby="load-title">
+  <div class="card-head">
+    <h2 id="load-title">Weekly teaching load</h2>
+    <div class="legend"><span><i></i>Sessions per day</span><span><i class="today"></i>Today</span></div>
+  </div>
+  <div class="bars">
+    <div class="bars-axis" aria-hidden="true"><?php for ($t = 4; $t >= 0; $t--): ?><span><?= intdiv($axisMax * $t, 4) ?></span><?php endfor; ?></div>
+    <div class="bars-plot" role="list">
+      <?php foreach ($cfgDays as $d): $n = (int) ($week[$d] ?? 0); $h = (int) round(20 * $n / $axisMax); ?>
+        <div class="bar bh-<?= $h ?><?= $d === $today ? ' today' : '' ?>" role="listitem" title="<?= e(Days::LABELS[$d] ?? $d) ?>: <?= $n ?> session(s)"><span class="bar-n"><?= $n ?></span><span class="sr-only"><?= e(Days::LABELS[$d] ?? $d) ?>: <?= $n ?> session(s)</span></div>
+      <?php endforeach; ?>
+    </div>
+    <div class="bars-x" aria-hidden="true"><?php foreach ($cfgDays as $d): ?><span<?= $d === $today ? ' class="today"' : '' ?>><?= e($d) ?></span><?php endforeach; ?></div>
+  </div>
+</section>
+<?php endif; ?>
 
 <div class="dash-cols">
 <section class="card today-card">
@@ -44,16 +63,6 @@ $maxDay = $week ? max($week) : 0;
           <div class="ag-time"><strong><?= e(short_time((int) $en['start_minute'])) ?></strong><span><?= e(short_time((int) $en['end_minute'])) ?></span></div>
           <div class="ev ev-card <?= TimetableGrid::colorClass($en) ?>"><?php View::partial('partials/event_meta', ['en' => $en]); ?></div>
         </article>
-      <?php endforeach; ?>
-    </div>
-  <?php endif; ?>
-  <?php if ($week): ?>
-    <div class="week-bars" aria-label="Sessions per day">
-      <?php foreach ($cfgDays as $d): $n = $week[$d] ?? 0; ?>
-        <div class="wb<?= $d === $today ? ' today' : '' ?>">
-          <meter min="0" max="<?= (int) $maxDay ?>" value="<?= (int) $n ?>" title="<?= (int) $n ?> session(s)"><?= (int) $n ?></meter>
-          <span class="wb-n"><?= (int) $n ?></span><span class="wb-d"><?= e($d) ?></span>
-        </div>
       <?php endforeach; ?>
     </div>
   <?php endif; ?>

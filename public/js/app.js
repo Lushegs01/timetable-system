@@ -88,6 +88,20 @@
     }
   }
 
+  // Desktop sidebar collapse to the icon rail. Remembered in a cookie so the server renders it without a flash.
+  var setMin = function (min) {
+    document.body.classList.toggle('nav-min', min);
+    document.cookie = 'nav=' + (min ? 'min' : 'full') + '; path=/; max-age=31536000; samesite=lax';
+    var expand = document.querySelector('[data-nav-expand]');
+    if (expand) { expand.setAttribute('aria-expanded', min ? 'false' : 'true'); }
+  };
+  document.querySelectorAll('[data-nav-collapse]').forEach(function (b) {
+    b.addEventListener('click', function () { setMin(true); });
+  });
+  document.querySelectorAll('[data-nav-expand]').forEach(function (b) {
+    b.addEventListener('click', function () { setMin(false); });
+  });
+
   // Label table cells from their column headers so narrow screens can show rows as cards.
   document.querySelectorAll('.table-wrap > table:not(.cal)').forEach(function (table) {
     var heads = [];
