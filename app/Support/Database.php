@@ -35,10 +35,21 @@ final class Database
         } else {
             $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $cfg['host'], (int) $cfg['port'], $cfg['database']);
         }
-        $pdo = new PDO($dsn, (string) $cfg['username'], (string) $cfg['password'], [
+        $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_TIMEOUT => 5,
-        ]);
+        ];
+        if (!empty($cfg['ssl'])) {
+            $ca = (string) ($cfg['ssl_ca'] ?? '');
+            if ($ca === '') {
+                $ca = (string) (openssl_get_cert_locations()['default_cert_file'] ?? '');
+            }
+            if ($ca !== '') {
+                $options[PDO::MYSQL_ATTR_SSL_CA] = $ca;
+            }
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+        }
+        $pdo = new PDO($dsn, (string) $cfg['username'], (string) $cfg['password'], $options);
         // Strict mode: reject invalid/truncated data instead of silently coercing it.
         $pdo->exec("SET SESSION sql_mode = 'STRICT_ALL_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE'");
         $pdo->exec("SET time_zone = '+00:00'");

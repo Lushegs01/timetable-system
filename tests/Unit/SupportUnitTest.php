@@ -7,7 +7,10 @@ use App\Auth\Roles;
 use App\Export\CsvExporter;
 use App\Export\PdfExporter;
 use App\Services\TimetableGrid;
+use App\Support\Config;
 use App\Support\Csrf;
+use App\Support\Http;
+use App\Support\Logger;
 use App\Support\Kernel;
 use App\Validation\ValidationException;
 use App\Validation\Validator;
@@ -132,5 +135,41 @@ final class SupportUnitTest extends TestCase
         self::assertSame('covered', $g->cells['Mon'][0][1]);
         // hourly data on a 30-minute term grid is displayed hourly
         self::assertSame(60, (new TimetableGrid([$e(1, 'Mon', 480, 540)], ['Mon'], 480, 720, 30))->step);
+    }
+
+    public function test_client_ip_uses_forwarded_for_only_behind_a_trusted_proxy(): void
+    {
+        $saved = [$_SERVER['REMOTE_ADDR'] ?? null, $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null, getenv('TRUST_PROXY_HEADERS')];
+        try {
+            $_SERVER['REMOTE_ADDR'] = '10.0.0.5';
+            $_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.7, 203.0.113.9';
+            putenv('TRUST_PROXY_HEADERS=false');
+            self::assertSame('10.0.0.5', Http::clientIp(), 'forwarded headers are ignored unless trusted');
+            putenv('TRUST_PROXY_HEADERS=true');
+            self::assertSame('203.0.113.9', Http::clientIp(), 'the address appended by the trusted proxy wins');
+            $_SERVER['HTTP_X_FORWARDED_FOR'] = 'not-an-ip';
+            self::assertSame('10.0.0.5', Http::clientIp());
+        } finally {
+            [$addr, $xff, $trust] = $saved;
+            $addr === null ? (function () { unset($_SERVER['REMOTE_ADDR']); })() : $_SERVER['REMOTE_ADDR'] = $addr;
+            if ($xff === null) {
+                unset($_SERVER['HTTP_X_FORWARDED_FOR']);
+            } else {
+                $_SERVER['HTTP_X_FORWARDED_FOR'] = $xff;
+            }
+            putenv($trust === false ? 'TRUST_PROXY_HEADERS' : 'TRUST_PROXY_HEADERS=' . $trust);
+        }
+    }
+
+    public function test_logger_can_write_to_a_php_stream(): void
+    {
+        $saved = Config::get('log.file');
+        Config::set('log.file', 'php://output');
+        try {
+            $this->expectOutputRegex('/^\{"ts":"[^"]+","level":"error","message":"Stream check".*\}\n$/');
+            Logger::error('Stream check', ['n' => 1]);
+        } finally {
+            Config::set('log.file', $saved);
+        }
     }
 }

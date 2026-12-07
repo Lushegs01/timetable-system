@@ -29,6 +29,16 @@ final class Http
 
     public static function clientIp(): string
     {
+        // Behind a trusted reverse proxy (Vercel, a load balancer) REMOTE_ADDR is the
+        // proxy, so every visitor would share one address and one login rate limit.
+        // The proxy appends the real client address as the last X-Forwarded-For entry.
+        if (Env::bool('TRUST_PROXY_HEADERS', false)) {
+            $parts = array_map('trim', explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')));
+            $last = end($parts);
+            if (is_string($last) && filter_var($last, FILTER_VALIDATE_IP) !== false) {
+                return $last;
+            }
+        }
         return (string) ($_SERVER['REMOTE_ADDR'] ?? 'cli');
     }
 

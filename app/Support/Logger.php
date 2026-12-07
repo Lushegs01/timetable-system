@@ -21,20 +21,31 @@ final class Logger
         if ($file === '') {
             return;
         }
+        if (str_starts_with($file, 'php://')) {
+            // Container hosts (Vercel, Docker) collect stdout/stderr as the log.
+            @file_put_contents($file, self::format($level, $message, $context));
+            return;
+        }
         if ($file[0] !== '/') {
             $file = APP_ROOT . '/' . $file;
         }
-        $line = json_encode([
-            'ts' => gmdate('c'),
-            'level' => $level,
-            'message' => $message,
-            'context' => $context,
-        ], JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
+        $line = self::format($level, $message, $context);
         $dir = dirname($file);
         if (!is_dir($dir)) {
             @mkdir($dir, 0750, true);
         }
         @file_put_contents($file, $line, FILE_APPEND | LOCK_EX);
+    }
+
+    /** @param array<string,mixed> $context */
+    private static function format(string $level, string $message, array $context): string
+    {
+        return json_encode([
+            'ts' => gmdate('c'),
+            'level' => $level,
+            'message' => $message,
+            'context' => $context,
+        ], JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
     }
 
     public static function info(string $m, array $c = []): void { self::log('info', $m, $c); }

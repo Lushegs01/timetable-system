@@ -1,0 +1,18 @@
+{
+	# No admin API and no automatic HTTPS: the host (Vercel) terminates TLS.
+	admin off
+	auto_https off
+}
+
+:{$PORT:80} {
+	root * /app/public
+	encode zstd gzip
+	route {
+		# Only files that exist in public/ are served; everything else is a plain 404.
+		@missing not file {path} {path}/index.php
+		respond @missing "Not found" 404
+		php_server {
+			try_files {path} {path}/index.php
+		}
+	}
+}

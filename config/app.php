@@ -27,9 +27,15 @@ return [
         'username' => Env::get('DB_USERNAME', ''),
         'password' => Env::get('DB_PASSWORD', ''),
         'socket'   => Env::get('DB_SOCKET', ''),
+        // Encrypt the connection (needed by most hosted MySQL services). DB_SSL_CA may
+        // point to a CA bundle; when empty the system trust store is used.
+        'ssl'      => Env::bool('DB_SSL', false),
+        'ssl_ca'   => Env::get('DB_SSL_CA', ''),
     ],
     'session' => [
         'name'             => Env::get('SESSION_NAME', 'tt_session'),
+        // "file" (PHP default) or "database" (required when running several instances, e.g. on Vercel).
+        'driver'           => Env::get('SESSION_DRIVER', 'file') === 'database' ? 'database' : 'file',
         'idle_minutes'     => Env::int('SESSION_IDLE_MINUTES', 30),
         'absolute_minutes' => Env::int('SESSION_ABSOLUTE_MINUTES', 480),
     ],
@@ -45,6 +51,7 @@ return [
         'memory_limit'        => Env::get('SOLVER_MEMORY_LIMIT', '512M'),
     ],
     'log' => [
+        // A path relative to the project, an absolute path, or php://stderr (container hosts).
         'file'  => Env::get('LOG_FILE', 'storage/logs/app.log'),
         'level' => Env::get('LOG_LEVEL', 'info'),
     ],
