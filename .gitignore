@@ -9,3 +9,4 @@
 .phpunit.result.cache
 /coverage/
 *.log
+vercel.env

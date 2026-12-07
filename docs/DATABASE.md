@@ -100,6 +100,7 @@ Some rules that MySQL cannot express are enforced by the services and covered by
 | `0003_academic_structure_and_integrity` | Departments, academic years, terms; new columns, unique keys and CHECKs on reference tables. Stops and lists offending rows if existing data violates a new rule. | removes the added keys, columns and tables |
 | `0004_scheduling_model` | Offerings, many-to-many assignments, session requirements, availability. Imports legacy course assignments into an "Imported" term that reproduces the previous settings (Mon–Wed, 08:00–11:00, 60-minute slots, one session per course per day). | drops the new tables; legacy columns are untouched |
 | `0005_timetable_versions` | Versioned generations and entries with snapshots; the publication pointer. The legacy `timetable` is imported as an unpublished version and renamed `legacy_timetable`. | renames `legacy_timetable` back and drops the version tables |
+| `0006_sessions` | `sessions` table for `SESSION_DRIVER=database` (shared sign-ins when several app instances run, e.g. on Vercel). | drops `sessions` |
 
 Each migration is re-runnable: it checks for existing tables, columns and indexes first.
 Migrations run under `GET_LOCK('tt_migrate')`, and each one is recorded only after it

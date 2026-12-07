@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Support\Database;
+use App\Support\Http;
 use App\Support\Logger;
 use Throwable;
 
@@ -17,7 +18,7 @@ final class AuditLogger
                 'INSERT INTO audit_log (user_id, action, entity_type, entity_id, details, ip_address, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
                 [$userId, $action, $entityType, $entityId, $details ? json_encode($details, JSON_UNESCAPED_SLASHES) : null,
-                 substr((string) ($_SERVER['REMOTE_ADDR'] ?? 'cli'), 0, 45)]
+                 substr(Http::clientIp(), 0, 45)]
             );
         } catch (Throwable $e) {
             // Auditing must never break the action itself, but the failure is logged.

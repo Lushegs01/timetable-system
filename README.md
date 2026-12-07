@@ -40,6 +40,7 @@ and administrators can view, filter, print and export the published timetable.
 Further documentation:
 * [`docs/DATABASE.md`](docs/DATABASE.md) covers the schema, constraints and migration history.
 * [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) covers the layers, the request lifecycle and the scheduler internals.
+* [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md) covers deploying on Vercel (or any Docker host) with the included `Dockerfile`.
 
 ---
 
@@ -126,12 +127,14 @@ take precedence over `.env`. `.env` is git-ignored: **never commit it**.
 | `APP_FORCE_HTTPS` | `true` in production | Redirects HTTP to HTTPS, sends HSTS and sets the Secure flag on cookies |
 | `TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-Proto`/`-For`. Enable only behind your own reverse proxy. |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SOCKET` | | Database connection |
+| `DB_SSL` / `DB_SSL_CA` | `false` / *(system CAs)* | Encrypt and verify the database connection (hosted MySQL) |
+| `SESSION_DRIVER` | `file` | `database` stores sessions in MySQL; required when several app instances run (Vercel, autoscaling) |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_MINUTES` | 30 / 480 | Session timeouts |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_MINUTES` | 5 / 15 | Login throttling per account+IP; the per-IP limit is 6× this |
 | `ALLOW_PUBLIC_VIEW` | `false` | Let anonymous visitors view and export the **published** timetable |
 | `SOLVER_TIME_LIMIT_SECONDS` / `SOLVER_NODE_LIMIT` / `SOLVER_IMPROVEMENT_SECONDS` | 20 / 2,000,000 / 3 | Search budgets for one generation run |
 | `SOLVER_MEMORY_LIMIT` | `512M` | `memory_limit` used during a generation request only (it is never lowered) |
-| `LOG_FILE` / `LOG_LEVEL` | `storage/logs/app.log` / `info` | JSON-lines application log |
+| `LOG_FILE` / `LOG_LEVEL` | `storage/logs/app.log` / `info` | JSON-lines application log; `php://stderr` for container hosts |
 
 Scheduling rules are configured **per academic term** in the UI (*Administration →
 Academic terms*). These include teaching days, day start and end, start-time grid,

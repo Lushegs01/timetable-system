@@ -26,6 +26,13 @@ final class Session
         ini_set('session.sid_bits_per_character', '6');
         ini_set('session.gc_maxlifetime', (string) (60 * (int) Config::get('session.absolute_minutes', 480)));
         session_name((string) Config::get('session.name', 'tt_session'));
+        if (Config::get('session.driver') === 'database') {
+            // Shared storage, so every instance of the app sees the same sign-ins.
+            session_set_save_handler(
+                new DatabaseSessionHandler(Database::instance(), 60 * (int) Config::get('session.absolute_minutes', 480)),
+                true
+            );
+        }
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => (Config::get('app.base_path') ?: '') . '/',
