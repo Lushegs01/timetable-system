@@ -40,20 +40,55 @@ final class Database
             PDO::ATTR_TIMEOUT => 5,
         ];
         if (!empty($cfg['ssl'])) {
-            $ca = (string) ($cfg['ssl_ca'] ?? '');
-            if ($ca === '') {
-                $ca = (string) (openssl_get_cert_locations()['default_cert_file'] ?? '');
-            }
+            $ca = self::caFile((string) ($cfg['ssl_ca'] ?? ''));
             if ($ca !== '') {
                 $options[PDO::MYSQL_ATTR_SSL_CA] = $ca;
             }
-            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+            $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = (bool) ($cfg['ssl_verify'] ?? true);
         }
         $pdo = new PDO($dsn, (string) $cfg['username'], (string) $cfg['password'], $options);
         // Strict mode: reject invalid/truncated data instead of silently coercing it.
         $pdo->exec("SET SESSION sql_mode = 'STRICT_ALL_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE'");
         $pdo->exec("SET time_zone = '+00:00'");
         return new self($pdo);
+    }
+
+    /**
+     * DB_SSL_CA may be a file path or the certificate itself (PEM text), because
+     * hosts such as Vercel only offer environment variables, not files. PEM text is
+     * written once to a private temporary file. Empty means the system trust store.
+     */
+    public static function caFile(string $ca): string
+    {
+        $ca = trim($ca);
+        if ($ca === '') {
+            return (string) (openssl_get_cert_locations()['default_cert_file'] ?? '');
+        }
+        if (!str_contains($ca, '-----BEGIN')) {
+            // A relative path is relative to the project root (e.g. DB_SSL_CA=ca.pem).
+            return (!is_file($ca) && defined('APP_ROOT') && is_file(APP_ROOT . '/' . $ca)) ? APP_ROOT . '/' . $ca : $ca;
+        }
+        // Rebuild each certificate so PEM text survives being pasted on one line, with
+        // literal "\n" separators, or with line breaks turned into spaces.
+        $ca = str_replace(['\\r\\n', '\\n'], "\n", $ca);
+        preg_match_all('/-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----/s', $ca, $m);
+        $pem = '';
+        foreach ($m[1] as $body) {
+            $pem .= "-----BEGIN CERTIFICATE-----\n"
+                . chunk_split((string) preg_replace('/[^A-Za-z0-9+\/=]/', '', $body), 64, "\n")
+                . "-----END CERTIFICATE-----\n";
+        }
+        if ($pem === '') {
+            throw new \RuntimeException('DB_SSL_CA contains no PEM certificate.');
+        }
+        $file = sys_get_temp_dir() . '/tt-db-ca-' . substr(hash('sha256', $pem), 0, 16) . '.pem';
+        if (!is_file($file) || hash_file('sha256', $file) !== hash('sha256', $pem)) {
+            $tmp = $file . '.' . bin2hex(random_bytes(4));
+            file_put_contents($tmp, $pem);
+            @chmod($tmp, 0600);
+            rename($tmp, $file);
+        }
+        return $file;
     }
 
     public static function instance(): self

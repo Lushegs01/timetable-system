@@ -27,10 +27,12 @@ return [
         'username' => Env::get('DB_USERNAME', ''),
         'password' => Env::get('DB_PASSWORD', ''),
         'socket'   => Env::get('DB_SOCKET', ''),
-        // Encrypt the connection (needed by most hosted MySQL services). DB_SSL_CA may
-        // point to a CA bundle; when empty the system trust store is used.
-        'ssl'      => Env::bool('DB_SSL', false),
-        'ssl_ca'   => Env::get('DB_SSL_CA', ''),
+        // Encrypt the connection (needed by most hosted MySQL services). DB_SSL_CA is the
+        // provider's CA certificate: a file path or the PEM text itself. Empty uses the
+        // system trust store. DB_SSL_VERIFY=false skips certificate checks (last resort).
+        'ssl'        => Env::bool('DB_SSL', false),
+        'ssl_ca'     => Env::get('DB_SSL_CA', ''),
+        'ssl_verify' => Env::bool('DB_SSL_VERIFY', true),
     ],
     'session' => [
         'name'             => Env::get('SESSION_NAME', 'tt_session'),

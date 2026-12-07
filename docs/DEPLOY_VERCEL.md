@@ -20,10 +20,15 @@ These are defaults inside the image, so you do not need to set them yourself.
 ## 1. A MySQL database that Vercel can reach
 
 Vercel does not host MySQL. Use any managed MySQL 8.0.16+ or MariaDB 10.4+ service
-that accepts connections from the internet, and create an empty database (utf8mb4) and
-a user for the app. If the provider requires encrypted connections (most do), set
-`DB_SSL=true`; the image already trusts the public certificate authorities. If your
-provider gives you its own CA certificate, see `DB_SSL_CA` in `.env.example`.
+that accepts connections from the internet (allow `0.0.0.0/0`: Vercel has no fixed IP
+addresses), and create an empty database (utf8mb4) and a user for the app.
+
+If the provider requires encrypted connections (most do), set `DB_SSL=true`. Many
+providers (Aiven, for example) sign their servers with their **own CA certificate**.
+Then also set `DB_SSL_CA` to that certificate: download it from the provider's console
+(Aiven: the service's *Overview* page, *CA certificate*) and paste its whole text,
+from `-----BEGIN CERTIFICATE-----` to `-----END CERTIFICATE-----`, as the value. Without
+it the connection fails with `[2002] Cannot connect to MySQL using SSL`.
 
 ## 2. Environment variables in Vercel
 
@@ -38,6 +43,7 @@ In the Vercel project: **Settings → Environment Variables**. Add them for *Pro
 | `DB_USERNAME` | `timetable_app` | yes |
 | `DB_PASSWORD` | *(your password)* | yes |
 | `DB_SSL` | `true` | if your provider requires TLS |
+| `DB_SSL_CA` | `-----BEGIN CERTIFICATE-----…` | if the provider uses its own CA (e.g. Aiven) |
 | `APP_TIMEZONE` | `Africa/Lagos` | recommended |
 
 Do **not** set `APP_DEBUG`, and do not upload a `.env` file. After changing variables,
@@ -60,8 +66,9 @@ Remove any `vercel.json` you added for a PHP runtime; this setup needs none.
 ## 4. Create the tables and the first administrator (once)
 
 The database schema and the first account are created from a command line that can
-reach the database. With PHP 8.1+ installed, put the same `DB_*` values (and `DB_SSL`)
-in a local `.env` and run:
+reach the database. With PHP 8.1+ installed, put the same `DB_*` values in a local
+`.env`. A `.env` value must fit on one line, so for `DB_SSL_CA` save the certificate as
+`ca.pem` next to `.env` and set `DB_SSL_CA=ca.pem`. Then run:
 
 ```bash
 php bin/migrate.php up
@@ -72,18 +79,19 @@ php bin/create-admin.php --email=you@example.edu --name="Your Name"
 ```
 
 Without PHP, use Docker and the same image Vercel builds. Put the `DB_*` values in a
-file named `vercel.env` (one `NAME=value` per line, never commit it), then:
+file named `vercel.env` (one `NAME=value` per line, never commit it) with
+`DB_SSL_CA=/ca.pem`, save the certificate as `ca.pem`, then:
 
 ```bash
 docker build -t timetable .
 ```
 
 ```bash
-docker run --rm --env-file vercel.env timetable php bin/migrate.php up
+docker run --rm --env-file vercel.env -v "$PWD/ca.pem:/ca.pem:ro" timetable php bin/migrate.php up
 ```
 
 ```bash
-docker run --rm -it --env-file vercel.env timetable php bin/create-admin.php --email=you@example.edu --name="Your Name"
+docker run --rm -it --env-file vercel.env -v "$PWD/ca.pem:/ca.pem:ro" timetable php bin/create-admin.php --email=you@example.edu --name="Your Name"
 ```
 
 `create-admin.php` asks for the password without showing it. Run `migrate.php up`
@@ -93,7 +101,15 @@ again after every update that adds a migration; it is safe to repeat.
 
 Push to the branch Vercel deploys (or redeploy from the dashboard), open the site and
 sign in. If a page shows "Something went wrong", the **Logs** tab shows the error with
-the same reference code.
+the same reference code. Common database errors:
+
+| Error | Meaning |
+|-------|---------|
+| `[2002] Connection refused` | No `DB_*` variables in this deployment (redeploy after adding them) |
+| `[2002] Connection timed out` | The database does not accept connections from the internet |
+| `[2002] Cannot connect to MySQL using SSL` | `DB_SSL_CA` is missing or is not the provider's CA certificate |
+| `[1045] Access denied` | Wrong `DB_USERNAME` / `DB_PASSWORD` |
+| `Table ... doesn't exist` | Run `php bin/migrate.php up` (step 4) |
 
 ## Limits to know
 

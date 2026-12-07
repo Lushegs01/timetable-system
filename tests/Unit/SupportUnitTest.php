@@ -9,6 +9,7 @@ use App\Export\PdfExporter;
 use App\Services\TimetableGrid;
 use App\Support\Config;
 use App\Support\Csrf;
+use App\Support\Database;
 use App\Support\Http;
 use App\Support\Logger;
 use App\Support\Kernel;
@@ -171,5 +172,20 @@ final class SupportUnitTest extends TestCase
         } finally {
             Config::set('log.file', $saved);
         }
+    }
+
+    public function test_database_ca_can_be_given_as_pem_text(): void
+    {
+        $body = str_repeat('QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo', 4) . '=';
+        $pem = "-----BEGIN CERTIFICATE-----\n" . chunk_split($body, 64, "\n") . "-----END CERTIFICATE-----";
+        $file = Database::caFile($pem);
+        self::assertFileExists($file);
+        self::assertSame($pem . "\n", file_get_contents($file));
+        // Pasted on one line with literal \n, or with line breaks turned into spaces: same file.
+        self::assertSame($file, Database::caFile(str_replace("\n", '\n', $pem)));
+        self::assertSame($file, Database::caFile(str_replace("\n", ' ', $pem)));
+        self::assertSame('/etc/ssl/custom-ca.pem', Database::caFile('/etc/ssl/custom-ca.pem'), 'a path is used as is');
+        $this->expectException(\RuntimeException::class);
+        Database::caFile('-----BEGIN PRIVATE KEY----- abc -----END PRIVATE KEY-----');
     }
 }
