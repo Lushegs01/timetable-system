@@ -1,6 +1,8 @@
 <?php
 // Helper for the concurrent-generation test: runs one generation in a separate PHP process.
-putenv('APP_ENV_FILE=' . dirname(__DIR__, 2) . '/.env.testing');
+if (!getenv('APP_ENV_FILE')) {
+    putenv('APP_ENV_FILE=' . dirname(__DIR__, 2) . '/.env.testing');
+}
 putenv('APP_ENV=testing');
 require dirname(__DIR__, 2) . '/vendor/autoload.php';
 require dirname(__DIR__, 2) . '/app/bootstrap.php';
