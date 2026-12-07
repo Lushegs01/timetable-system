@@ -102,6 +102,21 @@
     b.addEventListener('click', function () { setMin(false); });
   });
 
+  // Show / hide password: <button data-reveal="input-id" hidden> (stays hidden without JS)
+  document.querySelectorAll('[data-reveal]').forEach(function (b) {
+    var input = document.getElementById(b.getAttribute('data-reveal'));
+    if (!input) { return; }
+    b.hidden = false;
+    b.addEventListener('click', function () {
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      b.setAttribute('aria-pressed', show ? 'true' : 'false');
+      b.title = show ? 'Hide password' : 'Show password';
+      b.querySelector('.sr-only').textContent = b.title;
+      input.focus();
+    });
+  });
+
   // Label table cells from their column headers so narrow screens can show rows as cards.
   document.querySelectorAll('.table-wrap > table:not(.cal)').forEach(function (table) {
     var heads = [];
