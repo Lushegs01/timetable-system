@@ -20,10 +20,18 @@ use App\Services\UserService;
 use App\Support\Database;
 use App\Validation\ValidationException;
 
-$opts = getopt('', ['email:', 'name:', 'role::', 'help']);
+$opts = getopt('', ['email:', 'name:', 'role::', 'if-no-users', 'help']);
 if (isset($opts['help']) || empty($opts['email']) || empty($opts['name'])) {
-    fwrite(STDERR, "Usage: php bin/create-admin.php --email=EMAIL --name=NAME [--role=admin|officer|lecturer|viewer]\n");
+    fwrite(STDERR, "Usage: php bin/create-admin.php --email=EMAIL --name=NAME [--role=admin|officer|lecturer|viewer] [--if-no-users]\n");
     exit(isset($opts['help']) ? 0 : 2);
+}
+
+// --if-no-users: first-run provisioning (container start-up). Does nothing once any
+// account exists, so it can never add a second admin or reset a password.
+if (isset($opts['if-no-users'])
+    && (int) Database::instance()->value('SELECT COUNT(*) FROM users') > 0) {
+    fwrite(STDOUT, "Users already exist; no account created.\n");
+    exit(0);
 }
 
 function read_secret(string $prompt): string
@@ -56,6 +64,11 @@ try {
     ], null);
     fwrite(STDOUT, "Created user #$id ({$opts['email']}, role " . ($opts['role'] ?? 'admin') . ").\n");
 } catch (ValidationException $e) {
+    // Two instances starting together: the other one created the account first.
+    if (isset($opts['if-no-users']) && (int) Database::instance()->value('SELECT COUNT(*) FROM users') > 0) {
+        fwrite(STDOUT, "Users already exist; no account created.\n");
+        exit(0);
+    }
     foreach ($e->errors as $field => $msg) {
         fwrite(STDERR, "$field: $msg\n");
     }

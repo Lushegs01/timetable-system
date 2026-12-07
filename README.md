@@ -128,6 +128,7 @@ take precedence over `.env`. `.env` is git-ignored: **never commit it**.
 | `TRUST_PROXY_HEADERS` | `false` | Trust `X-Forwarded-Proto`/`-For`. Enable only behind your own reverse proxy. |
 | `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SOCKET` | | Database connection |
 | `DB_SSL` / `DB_SSL_CA` | `false` / *(system CAs)* | Encrypt and verify the database connection (hosted MySQL); `DB_SSL_CA` is a path or the PEM text of the provider's CA |
+| `MIGRATE_ON_START` | `true` in the Docker image only | Container start-up applies pending migrations; with `INITIAL_ADMIN_EMAIL` + `TT_ADMIN_PASSWORD` it also creates the first administrator while no users exist |
 | `SESSION_DRIVER` | `file` | `database` stores sessions in MySQL; required when several app instances run (Vercel, autoscaling) |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_MINUTES` | 30 / 480 | Session timeouts |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_WINDOW_MINUTES` | 5 / 15 | Login throttling per account+IP; the per-IP limit is 6× this |
