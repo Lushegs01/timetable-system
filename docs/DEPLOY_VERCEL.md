@@ -13,6 +13,7 @@ between requests. The image is set up for that:
 | HTTPS | Vercel terminates TLS; `TRUST_PROXY_HEADERS=true` lets the app see the original `https` scheme |
 | Visitor IP (login throttling, audit log) | Read from `X-Forwarded-For`, which Vercel sets |
 | Logs | `LOG_FILE=php://stderr`: shown in the project's **Logs** tab |
+| Database schema | `MIGRATE_ON_START=true`: pending migrations are applied when an instance starts |
 | Exports | Built in memory or in `/tmp`; nothing needs to persist |
 
 These are defaults inside the image, so you do not need to set them yourself.
@@ -63,12 +64,32 @@ vercel project update --framework container --yes
 
 Remove any `vercel.json` you added for a PHP runtime; this setup needs none.
 
-## 4. Create the tables and the first administrator (once)
+## 4. Create the tables and the first administrator
 
-The database schema and the first account are created from a command line that can
-reach the database. With PHP 8.1+ installed, put the same `DB_*` values in a local
-`.env`. A `.env` value must fit on one line, so for `DB_SSL_CA` save the certificate as
-`ca.pem` next to `.env` and set `DB_SSL_CA=ca.pem`. Then run:
+**Tables.** Every time the container starts it applies any pending migrations
+(`MIGRATE_ON_START=true`, the image default). This is safe to repeat: applied migrations
+are skipped, a lock stops two instances migrating at once, and migrations never delete
+data. Set `MIGRATE_ON_START=false` if you prefer to run them yourself.
+
+**First administrator.** Add these variables in Vercel, then redeploy:
+
+| Variable | Value |
+|----------|-------|
+| `INITIAL_ADMIN_EMAIL` | your e-mail address |
+| `INITIAL_ADMIN_NAME` | your name |
+| `TT_ADMIN_PASSWORD` | a password of at least 12 characters |
+
+The account is created only while the database has **no users at all**, so these
+variables can never add a second administrator or reset a password. After you have
+signed in, delete `TT_ADMIN_PASSWORD` (and the other two) from Vercel and change your
+password under *Account*.
+
+If start-up cannot do either step, the **Logs** tab shows a line starting with
+`start-up:` after the reason.
+
+**From a command line instead** (optional). With PHP 8.1+, put the same `DB_*` values in
+a local `.env`. A `.env` value must fit on one line, so for `DB_SSL_CA` save the
+certificate as `ca.pem` next to `.env` and set `DB_SSL_CA=ca.pem`. Then run:
 
 ```bash
 php bin/migrate.php up
@@ -78,9 +99,9 @@ php bin/migrate.php up
 php bin/create-admin.php --email=you@example.edu --name="Your Name"
 ```
 
-Without PHP, use Docker and the same image Vercel builds. Put the `DB_*` values in a
-file named `vercel.env` (one `NAME=value` per line, never commit it) with
-`DB_SSL_CA=/ca.pem`, save the certificate as `ca.pem`, then:
+With Docker instead of PHP: put the `DB_*` values in a file named `vercel.env` (one
+`NAME=value` per line, never commit it) with `DB_SSL_CA=/ca.pem`, save the certificate as
+`ca.pem`, then:
 
 ```bash
 docker build -t timetable .
@@ -94,8 +115,7 @@ docker run --rm --env-file vercel.env -v "$PWD/ca.pem:/ca.pem:ro" timetable php 
 docker run --rm -it --env-file vercel.env -v "$PWD/ca.pem:/ca.pem:ro" timetable php bin/create-admin.php --email=you@example.edu --name="Your Name"
 ```
 
-`create-admin.php` asks for the password without showing it. Run `migrate.php up`
-again after every update that adds a migration; it is safe to repeat.
+`create-admin.php` asks for the password without showing it.
 
 ## 5. Deploy and check
 
@@ -109,7 +129,7 @@ the same reference code. Common database errors:
 | `[2002] Connection timed out` | The database does not accept connections from the internet |
 | `[2002] Cannot connect to MySQL using SSL` | `DB_SSL_CA` is missing or is not the provider's CA certificate |
 | `[1045] Access denied` | Wrong `DB_USERNAME` / `DB_PASSWORD` |
-| `Table ... doesn't exist` | Run `php bin/migrate.php up` (step 4) |
+| `Table ... doesn't exist` | Migrations have not run: check the `start-up:` lines in the logs, or run them yourself (step 4) |
 
 ## Limits to know
 
