@@ -19,12 +19,25 @@
     }
     if (form.method.toLowerCase() === 'post') {
       form.dataset.submitted = '1';
+      // Sign-in page: fold the brand panel and show the button spinner while the request runs.
+      var auth = form.closest('.auth');
+      if (auth) { auth.classList.add('is-submitting'); }
       var busy = form.getAttribute('data-busy');
       form.querySelectorAll('button[type="submit"]').forEach(function (b) {
         b.disabled = true;
         if (busy) { b.textContent = busy; }
       });
     }
+  });
+
+  // Coming back to the sign-in page with the Back button: undo the submitting state.
+  window.addEventListener('pageshow', function (ev) {
+    if (!ev.persisted) { return; }
+    document.querySelectorAll('.auth.is-submitting').forEach(function (auth) {
+      auth.classList.remove('is-submitting');
+      auth.querySelectorAll('form').forEach(function (f) { delete f.dataset.submitted; });
+      auth.querySelectorAll('button[type="submit"]').forEach(function (b) { b.disabled = false; });
+    });
   });
 
   // Auto-submit selects: <select data-autosubmit>
